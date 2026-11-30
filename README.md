@@ -24,6 +24,33 @@ Because it's same-origin, **no CORS config is needed on the backend for local de
 any email + 8-char password signs in; registering `taken@example.com` → 409; Telegram code `123456` links,
 `000000` → expired, anything else → invalid.
 
+## Deploying
+
+The Vite proxy exists only in `npm run dev`. A built `dist/` sends API calls to `VITE_API_BASE_URL`, which is
+**baked in at build time**, so rebuild after you change it. Put production values in `.env.production`
+(template: `.env.production.example`). `npm run build` reads that file and dev ignores it.
+
+**Option A: same origin (no CORS).** Keep `VITE_API_BASE_URL=/api` and put one reverse proxy in front of both:
+
+```nginx
+location /api/ { proxy_pass http://127.0.0.1:8080/; }   # trailing slash strips /api
+location /     { try_files $uri /index.html; }          # SPA fallback for deep links
+```
+
+**Option B: separate domains.** Set `VITE_API_BASE_URL=https://api.example.com`. The backend allows browser
+origins from `CORS_ALLOWED_ORIGINS` (comma-separated, defaults to `FRONTEND_URL`).
+
+**Required either way:**
+
+- Host `dist/` with an SPA fallback to `index.html`. Otherwise refreshing `/transactions/:id` or landing on
+  `/oauth/gmail/callback` returns 404.
+- Backend env:
+  - `FRONTEND_URL=https://app.example.com`: where the Gmail OAuth callback redirects users.
+  - `OAUTH_CALLBACK_URL`: the deployed `…/gmail/callback`. Use `https://app.example.com/api/gmail/callback`
+    for Option A, or `https://api.example.com/gmail/callback` for Option B. Register the same URL as an
+    authorized redirect URI in Google Cloud Console.
+- HTTPS on both. Google rejects non-localhost HTTP redirect URIs, and the JWT travels in a header.
+
 ## Layout
 
 ```
@@ -116,5 +143,3 @@ shows *spent* as `totalExpense − totalRefund`. Transfers are excluded from bot
 - Endpoints return DTOs, never entities (the `Category` entity would serialize `isDefault` as `"default"`;
   `Transaction` would expose `userId`).
 - `amount` is a JSON number; `transactionTimestamp` is ISO-8601 with an offset.
-- For production on a different origin than the backend, either serve `dist/` behind the same reverse proxy
-  (path `/api` → backend) or set `VITE_API_BASE_URL` to the backend URL **and** add CORS for the frontend origin.

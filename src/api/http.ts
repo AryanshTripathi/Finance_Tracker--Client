@@ -1,6 +1,8 @@
 import { tokenStore } from '../auth/tokenStore';
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
+// "/api" (dev proxy / same-origin reverse proxy) or an absolute backend URL like https://api.example.com.
+// Trailing slashes are dropped so paths don't end up as "//transactions".
+const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '/api').replace(/\/+$/, '');
 
 export class ApiError extends Error {
   readonly status: number;
