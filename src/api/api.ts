@@ -3,6 +3,7 @@ import type {
   Category,
   ChangePasswordRequest,
   CreateCategoryRequest,
+  GmailFetchRequest,
   GmailLinkInitResponse,
   IntegrationStatus,
   LoginRequest,
@@ -39,6 +40,8 @@ export interface Api {
   startGmailLink(): Promise<GmailLinkInitResponse>;
   disconnectGmail(): Promise<void>;
   syncGmail(): Promise<void>;
+  /** Synchronous on the server: resolves only after every mail in the range is processed (can take minutes). */
+  fetchGmailRange(body: GmailFetchRequest): Promise<void>;
 }
 
 export const httpApi: Api = {
@@ -64,4 +67,5 @@ export const httpApi: Api = {
   startGmailLink: () => request('POST', '/gmail/link/init'),
   disconnectGmail: () => request('DELETE', '/gmail/link'),
   syncGmail: () => request('POST', '/gmail/sync'),
+  fetchGmailRange: (body) => request('POST', '/gmail/fetch', { body }),
 };

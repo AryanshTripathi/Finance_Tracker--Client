@@ -137,6 +137,7 @@ shows *spent* as `totalExpense − totalRefund`. Transfers are excluded from bot
 | DELETE | `/telegram/link` | → 204 | Clears `users.telegram_chat_id`. 409 if not linked |
 | DELETE | `/gmail/link` | → 204 | Revokes at Google (best effort), deletes `oauth_token` and `gmail_sync_state`. 409 if not linked |
 | POST | `/gmail/sync` | → 204 | Runs the sync for this user now. 409 if not linked or a sync is already running |
+| POST | `/gmail/fetch` | `{from, to, send_telegram_message}` → 200 | Re-scans the inbox between two ISO instants (`to` exclusive). Synchronous, so it can take minutes. Already-imported mails are skipped. The UI always sends `send_telegram_message: false` |
 
 ### Backend invariants the UI depends on
 

@@ -1,3 +1,5 @@
+import { parseLocalDate } from './format';
+
 export type DateRangeKey = 'this-month' | 'last-month' | 'last-7' | 'last-30' | 'all';
 
 export const DEFAULT_DATE_RANGE: DateRangeKey = 'this-month';
@@ -42,4 +44,11 @@ export function dateRangeOptions(now = new Date()): { value: DateRangeKey; label
 
 export function isDateRangeKey(v: string | null): v is DateRangeKey {
   return v === 'this-month' || v === 'last-month' || v === 'last-7' || v === 'last-30' || v === 'all';
+}
+
+/** Inclusive local-date range → [start of `from`, start of the day after `to`) as UTC ISO instants. */
+export function localDateRangeToInstants(from: string, to: string): { from: string; to: string } {
+  const end = parseLocalDate(to);
+  end.setDate(end.getDate() + 1);
+  return { from: parseLocalDate(from).toISOString(), to: end.toISOString() };
 }

@@ -116,6 +116,15 @@ export interface IntegrationStatus {
   };
 }
 
+/**
+ * Body of POST /gmail/fetch: re-scan the inbox between two instants (Gmail `after:`/`before:`, so `to` is exclusive).
+ * snake_case on `send_telegram_message` matches the backend's @JsonProperty.
+ */
+export interface GmailFetchRequest {
+  from: string;
+  to: string;
+  send_telegram_message: boolean;
+}
 export interface GmailLinkInitResponse {
   authorizationUrl: string;
 }

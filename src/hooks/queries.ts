@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Category, type CreateCategoryRequest, type Transaction, type TransactionQuery } from '../api';
+import { api, type Category, type GmailFetchRequest, type CreateCategoryRequest, type Transaction, type TransactionQuery } from '../api';
 
 export const queryKeys = {
   me: ['me'] as const,
@@ -95,6 +95,8 @@ export const useLinkTelegram = () => useIntegrationMutation((code: string) => ap
 export const useUnlinkTelegram = () => useIntegrationMutation(() => api.unlinkTelegram());
 export const useDisconnectGmail = () => useIntegrationMutation(() => api.disconnectGmail());
 export const useSyncGmail = () => useIntegrationMutation(() => api.syncGmail(), true);
+export const useFetchGmailRange = () =>
+  useIntegrationMutation((body: GmailFetchRequest) => api.fetchGmailRange(body), true);
 
 export const useStartGmailLink = () => useMutation({ mutationFn: () => api.startGmailLink() });
 
