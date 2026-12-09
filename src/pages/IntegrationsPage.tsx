@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { ExternalLink, Link2Off, LogOut, Mail, RefreshCw, Send } from 'lucide-react';
-import { ApiError, type IntegrationStatus } from '../api';
+import { CalendarRange, ExternalLink, Link2Off, Loader2, LogOut, Mail, RefreshCw, Send } from 'lucide-react';
+import { ApiError, type GmailFetchRequest, type IntegrationStatus } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
@@ -8,6 +8,7 @@ import { Button, Card, ErrorState, InlineError, Label, LinkedPill, PageHeader, S
 import {
   useChangePassword,
   useDisconnectGmail,
+  useFetchGmailRange,
   useIntegrations,
   useLinkTelegram,
   useMe,
@@ -15,7 +16,8 @@ import {
   useSyncGmail,
   useUnlinkTelegram,
 } from '../hooks/queries';
-import { formatRelative } from '../lib/format';
+import { localDateRangeToInstants, resolveRange, toYmd, type DateRangeKey } from '../lib/dateRanges';
+import { formatDateShort, formatRelative } from '../lib/format';
 
 const BOT_USERNAME = (import.meta.env.VITE_TELEGRAM_BOT_USERNAME as string | undefined)?.replace(/^@/, '') || '';
 
@@ -226,6 +228,10 @@ function GmailCard({ status }: { status: IntegrationStatus['gmail'] }) {
   const start = useStartGmailLink();
   const disconnect = useDisconnectGmail();
   const sync = useSyncGmail();
+  // Owned here (not by the dialog) so the request and its completion toast outlive the dialog closing.
+  const fetchRange = useFetchGmailRange();
+  const [fetchingLabel, setFetchingLabel] = useState('');
+  const [fetchOpen, setFetchOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   const onConnect = () =>
@@ -250,6 +256,18 @@ function GmailCard({ status }: { status: IntegrationStatus['gmail'] }) {
       onSuccess: () => toast('Inbox synced'),
       onError: (err) => toast(err.message, 'error'),
     });
+
+  const onFetch = (range: { from: string; to: string }) => {
+    const label = range.from === range.to ? formatDateShort(range.from) : `${formatDateShort(range.from)} – ${formatDateShort(range.to)}`;
+    // Backfills never prompt on Telegram: historical imports would flood the chat. Categorize them in the web app.
+    const body: GmailFetchRequest = { ...localDateRangeToInstants(range.from, range.to), send_telegram_message: false };
+    setFetchingLabel(label);
+    setFetchOpen(false);
+    fetchRange.mutate(body, {
+      onSuccess: () => toast(`Fetched transactions for ${label}`),
+      onError: (err) => toast(`Fetching ${label} failed: ${err.message}`, 'error'),
+    });
+  };
 
   return (
     <Card className="p-6">
@@ -308,7 +326,124 @@ function GmailCard({ status }: { status: IntegrationStatus['gmail'] }) {
           </div>
         </div>
       )}
+
+      {status.linked && (
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-950">
+          {fetchRange.isPending ? (
+            <div role="status" className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+              <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />
+              <span>
+                Fetching transactions for <strong className="text-slate-800 dark:text-slate-200">{fetchingLabel}</strong>…
+                Every email is parsed, so large ranges can take a few minutes. Keep this page open to see when it finishes.
+              </span>
+            </div>
+          ) : (
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              <span className="block font-medium text-slate-800 dark:text-slate-200">Fetch past transactions</span>
+              Import bank alerts from a date range. Emails already imported are skipped.
+            </div>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0 self-start sm:self-center"
+            icon={<CalendarRange className="h-3.5 w-3.5" />}
+            disabled={fetchRange.isPending}
+            onClick={() => setFetchOpen(true)}
+          >
+            Choose dates
+          </Button>
+        </div>
+      )}
+
+      <Modal open={fetchOpen} onClose={() => setFetchOpen(false)} title="Fetch past transactions">
+        <FetchRangeForm onSubmit={onFetch} onCancel={() => setFetchOpen(false)} />
+      </Modal>
     </Card>
+  );
+}
+
+const FETCH_PRESETS: { key: DateRangeKey; label: string }[] = [
+  { key: 'last-7', label: 'Last 7 days' },
+  { key: 'last-30', label: 'Last 30 days' },
+  { key: 'this-month', label: 'This month' },
+  { key: 'last-month', label: 'Last month' },
+];
+
+function FetchRangeForm({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (range: { from: string; to: string }) => void;
+  onCancel: () => void;
+}) {
+  const today = toYmd(new Date());
+  const initial = resolveRange('this-month');
+  const [from, setFrom] = useState(initial.from ?? today);
+  const [to, setTo] = useState(initial.to ?? today);
+  const [error, setError] = useState('');
+
+  const applyPreset = (key: DateRangeKey) => {
+    const r = resolveRange(key);
+    if (r.from && r.to) {
+      setFrom(r.from);
+      setTo(r.to);
+      setError('');
+    }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    // YYYY-MM-DD strings compare correctly as plain strings.
+    if (!from || !to) return setError('Pick both a start and an end date.');
+    if (from > to) return setError('The start date must be on or before the end date.');
+    if (to > today) return setError("The end date can't be in the future.");
+    onSubmit({ from, to });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {error && <InlineError message={error} />}
+
+      <div className="flex flex-wrap gap-1.5">
+        {FETCH_PRESETS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            onClick={() => applyPreset(p.key)}
+            className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:text-indigo-400"
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label htmlFor="fetch-from">From</Label>
+          <TextInput id="fetch-from" type="date" required max={to || today} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="fetch-to">To</Label>
+          <TextInput id="fetch-to" type="date" required min={from} max={today} value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      </div>
+
+
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Dates are in your local time zone and both days are included. Emails that were already imported are skipped,
+        so overlapping ranges are safe. Fetched transactions aren’t sent to Telegram, so categorize them from the dashboard.
+      </p>
+
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" icon={<CalendarRange className="h-3.5 w-3.5" />}>
+          Fetch transactions
+        </Button>
+      </div>
+    </form>
   );
 }
 

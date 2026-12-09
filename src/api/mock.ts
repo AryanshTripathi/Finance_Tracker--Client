@@ -301,4 +301,33 @@ export const mockApi: Api = {
       if (!db.gmail.linked) throw new ApiError(409, 'Gmail is not linked');
       db.gmail.lastSyncedAt = iso(new Date());
     }),
+
+  // Pretends to find one alert per ~10 days in the range. Slow on purpose: the real call is synchronous.
+  fetchGmailRange: async ({ from, to, send_telegram_message }) => {
+    await sleep(2500);
+    return withDb((db) => {
+      if (!db.gmail.linked) throw new ApiError(409, 'Gmail is not linked');
+      const start = new Date(from).getTime();
+      const end = Math.min(new Date(to).getTime(), Date.now());
+      if (!(end > start)) throw new ApiError(400, 'Invalid range');
+      const count = Math.max(1, Math.round((end - start) / (10 * 86_400_000)));
+      for (let i = 0; i < count; i++) {
+        const when = new Date(start + Math.random() * (end - start));
+        db.transactions.push({
+          id: uid(),
+          amount: Math.round(100 + Math.random() * 4900),
+          currency: 'INR',
+          transactionDate: ymd(when),
+          transactionTimestamp: iso(when),
+          counterParty: 'Backfilled Merchant',
+          description: 'UPI/DR/BACKFILL/MOCK',
+          type: 'EXPENSE',
+          categorizationStatus: send_telegram_message && db.telegram.linked ? 'NOTIFIED' : 'UNCATEGORIZED', // UI always sends false
+          categoryId: null,
+          source: 'GMAIL',
+          createdAt: iso(new Date()),
+        });
+      }
+    });
+  },
 };
