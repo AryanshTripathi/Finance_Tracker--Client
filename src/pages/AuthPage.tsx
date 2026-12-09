@@ -6,6 +6,7 @@ import { Brand, ThemeToggle } from '../components/Layout';
 import { useToast } from '../components/Toast';
 import { Button, Card, InlineError, Label, TextInput } from '../components/ui';
 import { cx } from '../lib/cx';
+import { LegalFooter } from './legal/LegalLayout';
 
 const MIN_PASSWORD = 8;
 
@@ -145,6 +146,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </form>
         </Card>
       </div>
+      <LegalFooter />
     </div>
   );
 }
