@@ -4,6 +4,18 @@ React dashboard for Finance-Tracker (LedgerBot): transactions, categories, Gmail
 
 **Stack:** Vite · React 19 · TypeScript (strict) · Tailwind CSS v4 · TanStack Query · React Router · lucide-react
 
+## Deployment links
+
+| What | Link |
+|---|---|
+| App (production) | https://finance-tracker-client-06w6.onrender.com/ |
+| Render – client (static site) | https://dashboard.render.com/static/srv-dcc2kvc9v7es73cugun0 |
+| Render – server (web service) | https://dashboard.render.com/web/srv-dcc2kqs9v7es73cugf8g |
+| Neon – database (`production` branch) | https://console.neon.tech/app/projects/dark-shape-97898072/branches/br-red-lake-bidcpfy4 |
+| CloudAMQP – RabbitMQ | https://api.cloudamqp.com/console/5807d452-f08f-4001-8f0b-429f49b909d0/details |
+
+Both Render services deploy automatically from the `develop` branch.
+
 ## Running
 
 ```bash
